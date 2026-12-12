@@ -738,3 +738,116 @@ fridgeClearBtn.addEventListener("click", function () {
   setMessage(fridgeMsg, "입력한 재료를 모두 지웠어요. 새로 재료를 추가해 주세요.", "info");
   fridgeInput.focus();
 });
+
+// =========================================================
+// 14주차: 새로고침해도 작성하던 계획이 남도록 임시 저장
+// 입력·선택이 바뀔 때마다 저장 → 다시 열면 복구 안내 → 이어서 하기 / 처음부터 입력하기
+// 계획을 확정(5단계)하거나 처음부터 다시 시작하면 임시 저장을 지운다
+// =========================================================
+const DRAFT_KEY = "hankkilog-draft";
+const plannerCard = document.querySelector(".planner-card");
+const draftNotice = document.querySelector("#draftNotice");
+const draftText = document.querySelector("#draftText");
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch (error) {
+    // 저장소를 쓸 수 없는 브라우저(사생활 보호 모드 등)에서는 복구 없이 그대로 동작
+  }
+}
+
+function saveDraft() {
+  const goal = document.querySelector('input[name="goal"]:checked');
+  const draft = {
+    step: currentStep,
+    goal: goal ? goal.value : "",
+    nickname: nicknameInput.value,
+    budget: weekBudgetInput.value,
+    meals: mealCountSelect.value,
+    menus: plan.menus,
+    fridge: plan.fridge
+  };
+  const isEmpty = !draft.goal && !draft.nickname && !draft.budget && !draft.meals && draft.menus.length === 0 && draft.fridge.length === 0;
+  if (currentStep >= 5 || isEmpty) {
+    clearDraft();
+    return;
+  }
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch (error) {
+    // 저장 실패 시에도 현재 화면의 입력은 그대로 유지된다
+  }
+}
+
+function loadDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    return draft && typeof draft === "object" ? draft : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// 각 단계에서 사용자가 처음 입력할 칸
+function firstFieldOf(step) {
+  if (step === 1) {
+    return document.querySelector('input[name="goal"]:checked') || document.querySelector('input[name="goal"]');
+  }
+  const panel = document.querySelector('.step[data-step="' + step + '"]');
+  return panel.querySelector("input, select, button");
+}
+
+function restoreDraft() {
+  const draft = loadDraft();
+  if (!draft) return;
+
+  // 저장된 값은 화면에 넣기 전에 허용된 값만 남긴다
+  if (Object.prototype.hasOwnProperty.call(GOAL_LABELS, draft.goal)) {
+    document.querySelector('input[name="goal"][value="' + draft.goal + '"]').checked = true;
+  }
+  nicknameInput.value = String(draft.nickname || "").slice(0, 10);
+  weekBudgetInput.value = /^\d{1,6}$/.test(String(draft.budget)) ? draft.budget : "";
+  mealCountSelect.value = ["3", "5", "7"].includes(draft.meals) ? draft.meals : "";
+  plan.menus = (Array.isArray(draft.menus) ? draft.menus : []).filter(function (id, index, list) {
+    return getMenu(id) && list.indexOf(id) === index;
+  });
+  plan.fridge = (Array.isArray(draft.fridge) ? draft.fridge : []).filter(function (name) {
+    return typeof name === "string" && INGREDIENT_PATTERN.test(name);
+  }).slice(0, MAX_FRIDGE);
+  renderFridgeChips();
+
+  // 저장된 단계까지 앞 단계 검사를 다시 통과시켜 계획 값을 채운다 (통과하지 못한 단계에서 멈춤)
+  const target = Math.min(Math.max(Number(draft.step) || 1, 1), 4);
+  let step = 1;
+  while (step < target && validateStep(step)) {
+    step += 1;
+  }
+  showStep(step);
+
+  const details = [step + "단계"];
+  if (plan.menus.length > 0) details.push("메뉴 " + plan.menus.length + "개");
+  if (plan.fridge.length > 0) details.push("냉장고 재료 " + plan.fridge.length + "개");
+  draftText.textContent = "작성하던 식단 계획을 불러왔어요. (" + details.join(" · ") + ")";
+  draftNotice.hidden = false;
+}
+
+// 입력·선택·버튼 처리가 끝난 뒤(버블링 단계) 현재 상태를 저장
+["input", "change", "click"].forEach(function (type) {
+  plannerCard.addEventListener(type, saveDraft);
+});
+
+document.querySelector("#draftContinueBtn").addEventListener("click", function () {
+  draftNotice.hidden = true;
+  firstFieldOf(currentStep).focus();
+});
+
+document.querySelector("#draftResetBtn").addEventListener("click", function () {
+  resetPlanner();
+  clearDraft();
+  draftNotice.hidden = true;
+  setMessage(stepMessage(1), "처음부터 입력할 수 있어요.", "info");
+  firstFieldOf(1).focus();
+});
+
+restoreDraft();

@@ -152,6 +152,15 @@
           <li class="step-dot" data-step-dot="5">완료</li>
         </ol>
 
+        <!-- 14주차: 새로고침 뒤 작성하던 계획 복구 안내 -->
+        <div id="draftNotice" class="draft-notice" role="status" hidden>
+          <p id="draftText">작성하던 식단 계획을 불러왔어요.</p>
+          <div class="draft-actions">
+            <button id="draftContinueBtn" class="btn btn-primary btn-small" type="button">이어서 하기</button>
+            <button id="draftResetBtn" class="btn btn-ghost btn-small" type="button">처음부터 입력하기</button>
+          </div>
+        </div>
+
         <div class="planner-card">
           <!-- 1단계: 목표 선택 -->
           <div class="step" data-step="1">
